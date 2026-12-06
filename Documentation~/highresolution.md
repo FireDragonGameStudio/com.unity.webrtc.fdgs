@@ -71,6 +71,20 @@ sender.SetParameters(parameters);
 
 `MaintainResolution` also keeps WebRTC from starting with a downscaled stream while the bandwidth estimate ramps up after connecting.
 
+## Streaming without window focus
+
+A player built with **Run In Background** off (the default in **Player Settings > Resolution and Presentation**) pauses while its window does not have focus. This happens when another window is clicked, the window is minimized, or the player is started from a script and its window never gets focus. A paused player renders no frames, so video tracks send nothing, and the stream stops until the window gets focus again. The process keeps running and responds, so this can look like a hang. It does not depend on the graphics API or the resolution.
+
+For a player that streams, for example a spectator server or an automated test, enable **Run In Background** or set it from a script:
+
+```CSharp
+Application.runInBackground = true;
+```
+
+The `HighResolutionLoopback` sample sets it when it starts.
+
+High resolutions also keep the GPU busy: rendering the source, copying every frame, and encoding 8K at 30 fps load it continuously, and the receiver decodes in software. On notebooks, cap the frame rate (`maxFramerate`, [`Application.targetFrameRate`](https://docs.unity3d.com/ScriptReference/Application-targetFrameRate.html)) for long test runs.
+
 ## Layouts for 360° and cubemap video
 
 Pick a layout that fits the limits of the codec you need. For H.264, which every browser can decode, the frame must stay within 36,864 macroblocks and 4096 pixels per side:
