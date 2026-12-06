@@ -523,8 +523,19 @@ namespace webrtc
 
             const NvEncInputFrame* encoderInputFrame = m_encoder->GetNextInputFrame();
 
-            // Copy CUDA buffer in VideoFrame to encoderInputFrame.
+            // handle() waits until the copy of Unity's texture into the buffer has finished. When the GPU is busy
+            // (e.g. 8K frames) the wait can time out (WebRTC.SetGraphicsSyncTimeout). Drop this frame instead of
+            // failing the encoder: a failed encoder makes WebRTC switch codecs, and the stream stops when no other
+            // codec was negotiated.
             auto buffer = video_frame->GetGpuMemoryBuffer();
+            if (!buffer || !buffer->handle())
+            {
+                RTC_LOG(LS_WARNING) << "The frame was not copied to the encoder buffer in time. Dropping it.";
+                m_encodedCompleteCallback->OnFrameDropped(frame.rtp_timestamp(), 0, true);
+                return WEBRTC_VIDEO_CODEC_OK;
+            }
+
+            // Copy CUDA buffer in VideoFrame to encoderInputFrame.
             if (!CopyResource(encoderInputFrame, buffer, encodeSize, m_context, m_memoryType))
                 return WEBRTC_VIDEO_CODEC_ENCODER_FAILURE;
 
