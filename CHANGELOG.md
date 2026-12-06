@@ -6,12 +6,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
-### Changed
-
-- Documentation rewritten for this fork: current requirements and install steps, a getting-started tutorial, new pages "Signaling" and "Troubleshooting", tested code examples on every page, and new screenshots.
-- The "HighResolution" sample sets `Application.runInBackground`, so it keeps streaming without window focus. A player with Run In Background off pauses while unfocused, which stops its video tracks and can look like a hang. The "High resolutions" page now explains this.
-
 ## [3.3.0] - 2026-12-06
+
+Streaming at high resolutions: video tracks are no longer limited to 4K, AV1 is encoded in hardware up to 8K on NVIDIA GeForce RTX 40 series and newer GPUs, large tracks get a matching default bitrate, and the NVIDIA hardware encoder now uses its bitrate budget for clearly better quality. The new "HighResolution" sample streams a 360° scene of up to 7680x3840 and shows the codec, encoder, resolution, bitrate and quality. The documentation was rewritten for this fork.
 
 ### Added
 
@@ -25,12 +22,15 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Video tracks are no longer limited to 3840x2160 pixels (or 4096 per side on Windows and Linux) (Unity-Technologies/com.unity.webrtc#1087). `WebRTC.enableLimitTextureSize` now only rejects textures larger than `SystemInfo.maxTextureSize` and the minimum sizes some encoders need. An encoder that cannot encode a size (e.g. NVENC H.264 above 4096 per side or above H.264 level 5.2) fails to initialize with a log message, and WebRTC switches to the next negotiated codec.
 - Video encodings without `maxBitrate` get a default based on the track size: 0.07 bits per pixel and frame at the encoding's `maxFramerate` (60 if unset), at most 100 Mbps, e.g. about 8.7 Mbps for 1080p60 and 35 Mbps for 4K60. libwebrtc's own default is 2.5 Mbps for everything above 960x540, which made high resolutions look blurry. The default applies only where it is higher than libwebrtc's, is set by `AddTrack`, `AddTransceiver`, `ReplaceTrack` and `SetParameters` with a null `maxBitrate`, and never replaces a bitrate set by the application.
 - When a codec has a hardware and a software implementation, the hardware one is used and listed first in `RTCRtpSender.GetCapabilities`. AV1 is now ordered after H.264 instead of last.
+- Documentation rewritten for this fork: current requirements and install steps, a getting-started tutorial, new pages "Signaling" and "Troubleshooting", tested code examples on every page, and new screenshots.
+- The "HighResolution" sample sets `Application.runInBackground`, so it keeps streaming without window focus. A player with Run In Background off pauses while unfocused, which stops its video tracks and can look like a hang. The "High resolutions" page now explains this.
 
 ### Fixed
 
 - NVIDIA hardware encoder: H.264 and AV1 used only a fraction of the target bitrate, so static parts of the picture kept the low quality of the first key frame (encoded at WebRTC's low start bitrate) and the bitrate estimate barely grew. The encoder now uses a one-second VBV buffer (like libvpx), intra refresh (the picture is re-encoded over 30 frames every 60 frames, which also helps recovery from packet loss), and adaptive quantization for AV1. In a 4K H.264 loopback the bitrate rose from 2 to 7 Mbps (QP 25 to 20); at 8K AV1 the quantizer index fell from 156 to 80. AV1 frames now report their QP in the stats (`qpSum`).
 - NVIDIA hardware encoder: when the copy of a frame into the encoder's buffer was not finished within the graphics sync timeout (`WebRTC.SetGraphicsSyncTimeout`, e.g. with 8K frames on a busy GPU), the encoder failed, and the stream stopped if no other codec was negotiated. The frame is dropped instead.
 - Compiler warnings in Unity 6 when importing the package: obsolete `GraphicsDeviceType.OpenGLES2` and `AndroidSdkVersions.AndroidApiLevel23` (the required Android API level stays 23), the serialization analyzer warning UAC1001 on the nullable fields of `RTCConfiguration`, and the obsolete `PlayerSettings.SetScriptingDefineSymbolsForGroup` in the editor tests.
+- Data channels: messages the remote peer sent right after the channel opened (for example in its `OnOpen` handler) could be lost on the receiving side, because the channel's native callbacks were only registered once the managed `RTCDataChannel` existed. They are now registered before the `OnDataChannel` event is posted.
 
 ## [3.2.1] - 2026-10-20
 
