@@ -8,7 +8,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Added
 
+- Sample "HighResolution": streams a 360° (equirectangular) or flat test video of up to 7680x3840 between two local peer connections and shows the received video with codec, encoder, resolution, frame rate and bitrate.
 - AV1 encoding with the NVIDIA hardware encoder (Windows, Linux; GeForce RTX 40 series and newer), up to 8192x8192, for video above H.264's 4096 pixels per side, such as 7680x3840 360° video (Unity-Technologies/com.unity.webrtc#1087). Receivers decode it with dav1d; Chrome, Edge and Firefox decode AV1 too.
+
+### Fixed
+
+- NVIDIA hardware encoder: when the copy of a frame into the encoder's buffer was not finished within the graphics sync timeout (`WebRTC.SetGraphicsSyncTimeout`, e.g. with 8K frames on a busy GPU), the encoder failed, and the stream stopped if no other codec was negotiated. The frame is dropped instead.
 
 ### Changed
 
