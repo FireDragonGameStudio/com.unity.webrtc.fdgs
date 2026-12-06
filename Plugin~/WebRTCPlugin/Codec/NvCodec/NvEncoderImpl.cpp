@@ -84,6 +84,14 @@ namespace webrtc
         return static_cast<NV_ENC_LEVEL>(requiredLevel.value());
     }
 
+    // VBV buffer of one second, like libvpx (rc_buf_sz 1000 ms). With a few frames only, NVENC's CBR rate control
+    // stays far below the target bitrate on content with static areas, keeping the quality low.
+    inline uint32_t VbvBufferSize(uint32_t averageBitRate) { return averageBitRate; }
+
+    // Intra refresh: the whole picture over 30 frames, every 60 frames (about one second in two at 30 fps).
+    constexpr uint32_t kIntraRefreshPeriod = 60;
+    constexpr uint32_t kIntraRefreshFrames = 30;
+
     std::optional<H264Level> NvEncoderImpl::s_maxSupportedH264Level;
     std::optional<std::pair<int, int>> NvEncoderImpl::s_maxSupportedSize;
     std::optional<std::pair<int, int>> NvEncoderImpl::s_maxSupportedAv1Size;
@@ -357,13 +365,35 @@ namespace webrtc
             m_encodeConfig.encodeCodecConfig.h264Config.level = m_level;
             m_encodeConfig.encodeCodecConfig.h264Config.idrPeriod = NVENC_INFINITE_GOPLENGTH;
         }
+
+        // With an infinite GOP, NVENC only encodes what changes: static parts of the picture keep the quality of the
+        // first key frame, which WebRTC encodes at its low start bitrate, and later bitrate increases go unused.
+        // Intra refresh re-encodes the whole picture over kIntraRefreshFrames frames every kIntraRefreshPeriod
+        // frames at the current bitrate (it also lets receivers recover from packet loss without a key frame).
+        if (m_encoder->GetCapabilityValue(encodeGuid, NV_ENC_CAPS_SUPPORT_INTRA_REFRESH))
+        {
+            if (m_codecType == kVideoCodecAV1)
+            {
+                m_encodeConfig.encodeCodecConfig.av1Config.enableIntraRefresh = 1;
+                m_encodeConfig.encodeCodecConfig.av1Config.intraRefreshPeriod = kIntraRefreshPeriod;
+                m_encodeConfig.encodeCodecConfig.av1Config.intraRefreshCnt = kIntraRefreshFrames;
+            }
+            else
+            {
+                m_encodeConfig.encodeCodecConfig.h264Config.enableIntraRefresh = 1;
+                m_encodeConfig.encodeCodecConfig.h264Config.intraRefreshPeriod = kIntraRefreshPeriod;
+                m_encodeConfig.encodeCodecConfig.h264Config.intraRefreshCnt = kIntraRefreshFrames;
+            }
+        }
         m_encodeConfig.rcParams.version = NV_ENC_RC_PARAMS_VER;
         m_encodeConfig.rcParams.rateControlMode = NV_ENC_PARAMS_RC_CBR;
         m_encodeConfig.rcParams.averageBitRate = m_configurations[0].target_bps;
-        m_encodeConfig.rcParams.vbvBufferSize = (m_encodeConfig.rcParams.averageBitRate *
-                                                 m_initializeParams.frameRateDen / m_initializeParams.frameRateNum) *
-            5;
-        m_encodeConfig.rcParams.vbvInitialDelay = m_encodeConfig.rcParams.vbvBufferSize;
+        m_encodeConfig.rcParams.vbvBufferSize = VbvBufferSize(m_encodeConfig.rcParams.averageBitRate);
+        m_encodeConfig.rcParams.vbvInitialDelay = m_encodeConfig.rcParams.vbvBufferSize / 2;
+        // AV1: spatial adaptive quantization. Without it NVENC's AV1 rate control keeps a high quantizer (about 140 of
+        // 255 at 8K) far below the target bitrate; with it about 80. H.264 reaches its target without.
+        if (m_codecType == kVideoCodecAV1)
+            m_encodeConfig.rcParams.enableAQ = 1;
 
         try
         {
@@ -590,7 +620,8 @@ namespace webrtc
             m_encodedImage._frameType = keyFrame ? VideoFrameType::kVideoFrameKey : VideoFrameType::kVideoFrameDelta;
             m_encodedImage.SetEncodedData(EncodedImageBuffer::Create(packet.data(), packet.size()));
             m_encodedImage.set_size(packet.size());
-            m_encodedImage.qp_ = -1;
+            // NVENC's average quantizer index of the frame (0-255, as libaom reports it).
+            m_encodedImage.qp_ = static_cast<int>(m_encoder->GetLastFrameAvgQP());
 
             CodecSpecificInfo av1Info;
             SetCodecSpecificInfoAv1(keyFrame, av1Info);
@@ -703,11 +734,8 @@ namespace webrtc
         if (m_codecType == kVideoCodecH264)
             reInitCodecConfig.encodeCodecConfig.h264Config.level = m_level;
         reInitCodecConfig.rcParams.averageBitRate = m_configurations[0].target_bps;
-        reInitCodecConfig.rcParams.vbvBufferSize =
-            (reInitCodecConfig.rcParams.averageBitRate * reconfigureParams.reInitEncodeParams.frameRateDen /
-             reconfigureParams.reInitEncodeParams.frameRateNum) *
-            5;
-        reInitCodecConfig.rcParams.vbvInitialDelay = m_encodeConfig.rcParams.vbvBufferSize;
+        reInitCodecConfig.rcParams.vbvBufferSize = VbvBufferSize(reInitCodecConfig.rcParams.averageBitRate);
+        reInitCodecConfig.rcParams.vbvInitialDelay = reInitCodecConfig.rcParams.vbvBufferSize / 2;
 
         try
         {

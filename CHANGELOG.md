@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- NVIDIA hardware encoder: H.264 and AV1 used only a fraction of the target bitrate, so static parts of the picture kept the low quality of the first key frame (encoded at WebRTC's low start bitrate) and the bitrate estimate barely grew. The encoder now uses a one-second VBV buffer (like libvpx), intra refresh (the picture is re-encoded over 30 frames every 60 frames, which also helps recovery from packet loss), and adaptive quantization for AV1. In a 4K H.264 loopback the bitrate rose from 2 to 7 Mbps (QP 25 to 20); at 8K AV1 the quantizer index fell from 156 to 80. AV1 frames now report their QP in the stats (`qpSum`).
 - NVIDIA hardware encoder: when the copy of a frame into the encoder's buffer was not finished within the graphics sync timeout (`WebRTC.SetGraphicsSyncTimeout`, e.g. with 8K frames on a busy GPU), the encoder failed, and the stream stopped if no other codec was negotiated. The frame is dropped instead.
 
 ### Changed
