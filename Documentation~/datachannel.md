@@ -27,9 +27,6 @@ peerConnection.OnDataChannel = channel =>
 
 A peer connection can have many channels, each with its own label.
 
-> [!NOTE]
-> Messages that reach the other peer before its `OnDataChannel` callback has set `OnMessage` are lost. Do not send in `OnOpen` right away: let the receiving peer send first (as in the [tutorial](tutorial.md)), or wait for a message from it before you send.
-
 ## Reliable or fast
 
 By default, a channel is reliable and ordered: every message arrives, in the order it was sent. For data where only the latest value matters, such as positions, an unreliable channel has lower latency because lost messages are not sent again:
