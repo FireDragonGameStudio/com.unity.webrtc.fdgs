@@ -1,90 +1,121 @@
 # Audio streaming
 
-This package provides the [`AudioStreamTrack`](../api/Unity.WebRTC.AudioStreamTrack.html) class for streaming audio, allowing the sending and receiving of [`AudioSource`](https://docs.unity3d.com/ScriptReference/AudioSource.html). Also, by using the [`SetData`](../api/Unity.WebRTC.AudioStreamTrack.html#Unity_WebRTC_AudioStreamTrack_SetData_) method, raw audio data other than [`AudioSource`](https://docs.unity3d.com/ScriptReference/AudioSource.html) can be sent.
+You can send the sound of an `AudioSource`, of the whole scene (`AudioListener`) or of a microphone, and play received audio through an `AudioSource`.
 
 > [!NOTE]
-> The [package samples](sample.md) contains the **Audio** scene which demonstrates audio features of the package.
+> The **Audio** and **MultiAudioReceive** [samples](sample.md) show audio streaming.
 
-## Sending audio
+## Send audio
 
-In order to stream audio, first you need to get the [`AudioStreamTrack`](../api/Unity.WebRTC.AudioStreamTrack.html) instance.
+Create an [`AudioStreamTrack`](../api/Unity.WebRTC.AudioStreamTrack.html) and add it to the peer connection.
+
+The sound of one `AudioSource`:
 
 ```csharp
-// Create `AudioStreamTrack` instance with `AudioSource`.
-var inputAudioSource = GetComponent<AudioSource>();
-var track = new AudioStreamTrack(inputAudioSource);
-
-// Add a track to the `RTCPeerConnection` instance.
-var sendStream = new MediaStream();
-var sender = peerConnection.AddTrack(track, sendStream);
+var track = new AudioStreamTrack(audioSource);
+var sender = peerConnection.AddTrack(track);
 ```
 
-The [`RTCRtpSender`](../api/Unity.WebRTC.RTCRtpSender.html) instance can use with the [`RemoveTrack`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_RemoveTrack_) method to discard the track.
+Everything the scene plays, as heard by the `AudioListener`:
 
 ```csharp
-// Remove a track from the `RTCPeerConnection` instance.
-peerConnection.RemoveTrack(sender);
+var track = new AudioStreamTrack(audioListener);
+var sender = peerConnection.AddTrack(track);
 ```
 
-There are two types of [`AudioStreamTrack`](../api/Unity.WebRTC.AudioStreamTrack.html) constructors: one with an [`AudioSource`](https://docs.unity3d.com/ScriptReference/AudioSource.html) argument, and one with no argument. Use the one with no argument if you want to use [`AudioListener`](https://docs.unity3d.com/ScriptReference/AudioListener.html).
+### Send the microphone
 
-The [`SetData`](../api/Unity.WebRTC.AudioStreamTrack.html#Unity_WebRTC_AudioStreamTrack_SetData_) method is used to send audio data; [`SetData`](../api/Unity.WebRTC.AudioStreamTrack.html#Unity_WebRTC_AudioStreamTrack_SetData_) is automatically called internally when [`AudioSource`](https://docs.unity3d.com/ScriptReference/AudioSource.html) is passed to the constructor, but when the constructor has no arguments, [`SetData`](../api/Unity.WebRTC.AudioStreamTrack.html#Unity_WebRTC_AudioStreamTrack_SetData_) must be called. Note that the [`SetData`](../api/Unity.WebRTC.AudioStreamTrack.html#Unity_WebRTC_AudioStreamTrack_SetData_) method is supposed to be called on the audio thread, not the main thread. See [`OnAudioFilterRead`](https://docs.unity3d.com/ScriptReference/MonoBehaviour.OnAudioFilterRead.html) for details.
+Record the microphone into an `AudioSource`, then send that source:
 
 ```csharp
-[RequireComponent(typeof(AudioListener))]
-class AudioSender : MonoBehaviour
+using Unity.WebRTC;
+using UnityEngine;
+
+[RequireComponent(typeof(AudioSource))]
+public class SendMicrophone : MonoBehaviour
 {
     AudioStreamTrack track;
-    const int sampleRate = 48000;
 
-    // The initialization process have been omitted for brevity.
-
-    // This method is called on the audio thread.
-    private void OnAudioFilterRead(float[] data, int channels)
+    public RTCRtpSender AddTo(RTCPeerConnection peerConnection)
     {
-        track.SetData(data, channels, sampleRate);
+        var source = GetComponent<AudioSource>();
+        // null: the default microphone. Loops a one-second buffer.
+        source.clip = Microphone.Start(null, true, 1, 48000);
+        source.loop = true;
+        // Wait until the microphone delivers samples before playing.
+        while (Microphone.GetPosition(null) <= 0) { }
+        source.Play();
+
+        track = new AudioStreamTrack(source);
+        return peerConnection.AddTrack(track);
+    }
+
+    void OnDestroy()
+    {
+        track?.Dispose();
+        Microphone.End(null);
     }
 }
 ```
 
-> [!NOTE]
-> As with the [`AudioListener`](https://docs.unity3d.com/ScriptReference/AudioListener.html) component, when using the [`OnAudioFilterRead`](https://docs.unity3d.com/ScriptReference/MonoBehaviour.OnAudioFilterRead.html) method, it must be associated with a `GameObject`.
+The `AudioSource` also plays the microphone locally. To avoid hearing yourself, put it on a GameObject with an `AudioMixer` group set to -80 dB, or route it to a silent mixer group.
 
-## Receiving audio
+On iOS and Android, the app must have microphone permission; see [Requirements](requirements.md).
 
-You can use [`AudioStreamTrack`](../api/Unity.WebRTC.AudioStreamTrack.html) to receive the audio.
-The class for receiving audio is got on [`OnTrack`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_OnTrack) event of the [`RTCPeerConnection`](../api/Unity.WebRTC.RTCPeerConnection.html) instance.
-If the type of [`MediaStreamTrack`](../api/Unity.WebRTC.MediaStreamTrack.html) argument of the event is [`TrackKind.Audio`](../api/Unity.WebRTC.TrackKind.html), The [`Track`](../api/Unity.WebRTC.MediaStreamTrackEvent.html#Unity_WebRTC_MediaStreamTrackEvent_Track) instance is able to be casted to the [`AudioStreamTrack`](../api/Unity.WebRTC.AudioStreamTrack.html) class.
+### Send your own audio data
 
-```CSharp
-var receivedAudioSource = GetComponent<AudioSource>();
-var receiveStream = new MediaStream();
-receiveStream.OnAddTrack = e => {
-    if(e.Track is AudioStreamTrack track)
+To send audio you generate, create the track without a source and call [`SetData`](../api/Unity.WebRTC.AudioStreamTrack.html#Unity_WebRTC_AudioStreamTrack_SetData_) with the samples. `OnAudioFilterRead` runs on the audio thread, which is what `SetData` expects:
+
+```csharp
+using Unity.WebRTC;
+using UnityEngine;
+
+public class SendGeneratedAudio : MonoBehaviour
+{
+    public AudioStreamTrack Track { get; } = new AudioStreamTrack();
+    int sampleRate;
+
+    void Awake() => sampleRate = AudioSettings.outputSampleRate;
+
+    // Called by Unity on the audio thread with the samples this GameObject plays.
+    void OnAudioFilterRead(float[] data, int channels)
     {
-        // `AudioSource.SetTrack` is a extension method which is available 
-        // when using `Unity.WebRTC` namespace.
-        receivedAudioSource.SetTrack(track);
+        Track.SetData(data, channels, sampleRate);
+    }
 
-        // Please do not forget to turn on the `loop` flag.
-        receivedAudioSource.loop = true;
-        receivedAudioSource.Play();        
-    }
-    else if (e.Track is VideoStreamTrack track)
-    {
-        // This track is for video.
-    }
+    void OnDestroy() => Track.Dispose();
 }
-
-var peerConnection = new RTCPeerConnection();
-peerConnection.OnTrack = (RTCTrackEvent e) => {
-    if (e.Track.Kind == TrackKind.Audio)
-    {
-        // Add track to MediaStream for receiver.
-        // This process triggers `OnAddTrack` event of `MediaStream`.
-        receiveStream.AddTrack(e.Track);
-    }
-};
 ```
 
+## Receive audio
 
+Received audio arrives in [`OnTrack`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_OnTrack). Play it through an `AudioSource` with the `SetTrack` extension method:
+
+```csharp
+using Unity.WebRTC;
+using UnityEngine;
+
+[RequireComponent(typeof(AudioSource))]
+public class PlayReceivedAudio : MonoBehaviour
+{
+    public void Listen(RTCPeerConnection peerConnection)
+    {
+        var output = GetComponent<AudioSource>();
+        peerConnection.OnTrack = e =>
+        {
+            if (e.Track is AudioStreamTrack track)
+            {
+                output.SetTrack(track);
+                output.loop = true;
+                output.Play();
+            }
+        };
+    }
+}
+```
+
+Because the received audio plays through a normal `AudioSource`, you can use 3D sound, mixers and effects on it.
+
+## Listen to what you send
+
+To hear the audio you send on your own device, without a second peer, set `track.Loopback = true` on the sending track.
