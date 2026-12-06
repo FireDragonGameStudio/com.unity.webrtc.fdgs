@@ -81,6 +81,10 @@ namespace Unity.WebRTC.Samples
 
         void Start()
         {
+            // A player built with Run In Background off pauses while its window does not have focus, for example
+            // when it was started from a script or another window was clicked: no frames are rendered, so nothing
+            // is captured or encoded and the stream stops until the window gets focus again.
+            Application.runInBackground = true;
             StartCoroutine(WebRTC.Update());
             CreateSourceScene();
         }
