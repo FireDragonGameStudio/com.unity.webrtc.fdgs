@@ -38,6 +38,10 @@ The **TrickleIce** [sample](sample.md) shows which candidates a peer finds with 
 - Subscribe to `OnVideoReceived` of the received `VideoStreamTrack`; the texture is created when the first frame arrives.
 - A camera passed to `CaptureStreamTrack` renders into the track and no longer to the screen. Use a separate camera.
 
+## A player stops streaming and seems to hang
+
+- A player built with **Run In Background** off pauses while its window does not have focus, for example after another window is clicked or when it was started from a script. It renders no frames, so its video tracks send nothing until the window gets focus again. Enable **Run In Background** in **Player Settings > Resolution and Presentation** or set `Application.runInBackground = true` (see [High resolutions](highresolution.md#streaming-without-window-focus)).
+
 ## The video is blurry, slow or uses a lot of CPU
 
 - Open **Window > Analysis > WebRTC Stats** and look at the `OutboundRtp` entry of the track: `encoderImplementation` shows the encoder, `qualityLimitationReason` shows whether the CPU (`cpu`) or the network (`bandwidth`) limits the quality.
