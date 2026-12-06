@@ -28,11 +28,9 @@ namespace Unity.WebRTC.Editor
         /// <summary>
         ///
         /// </summary>
-#if UNITY_2021_1_OR_NEWER
-        public const AndroidSdkVersions RequiredAndroidSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
-#else
-        public const AndroidSdkVersions RequiredAndroidSdkVersion = AndroidSdkVersions.AndroidApiLevel22;
-#endif
+        // API level 23. Newer Unity versions mark AndroidApiLevel23 obsolete (their own minimum is higher), so the value
+        // is written as a number to keep supporting Unity 6.0, whose minimum is 23.
+        public const AndroidSdkVersions RequiredAndroidSdkVersion = (AndroidSdkVersions)23;
         /// <summary>
         ///
         /// </summary>
