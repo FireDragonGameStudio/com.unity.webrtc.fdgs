@@ -74,6 +74,8 @@ namespace Unity.WebRTC.Samples
         string senderStats = "";
         string receiverStats = "";
         ulong lastBytesSent;
+        ulong lastQpSum;
+        uint lastFramesEncoded;
         long lastStatsTimestamp;
         bool running;
 
@@ -306,12 +308,17 @@ namespace Unity.WebRTC.Samples
                         double seconds = lastStatsTimestamp > 0 ? (outbound.Timestamp - lastStatsTimestamp) / 1e6 : 0;
                         double mbps = seconds > 0 ? (outbound.bytesSent - lastBytesSent) * 8 / seconds / 1e6 : 0;
                         lastBytesSent = outbound.bytesSent;
+                        uint frames = outbound.framesEncoded - lastFramesEncoded;
+                        string qp = frames > 0 && outbound.qpSum > 0
+                            ? $"{(double)(outbound.qpSum - lastQpSum) / frames:0.#}" : "n/a";
+                        lastQpSum = outbound.qpSum;
+                        lastFramesEncoded = outbound.framesEncoded;
                         lastStatsTimestamp = outbound.Timestamp;
                         senderStats =
                             $"Codec: {codecStats?.mimeType}  Encoder: {outbound.encoderImplementation}\n" +
                             $"Sent: {outbound.frameWidth}x{outbound.frameHeight}  {outbound.framesPerSecond:0.#} fps  " +
                             $"{mbps:0.0} Mbps (target {outbound.targetBitrate / 1e6:0.0} Mbps)\n" +
-                            $"Frames encoded: {outbound.framesEncoded}  Limited by: {outbound.qualityLimitationReason}";
+                            $"Frames encoded: {outbound.framesEncoded}  Avg QP: {qp}  Limited by: {outbound.qualityLimitationReason}";
                     }
                     report.Dispose();
                 }
@@ -339,6 +346,8 @@ namespace Unity.WebRTC.Samples
             receivedTexture = null;
             senderStats = receiverStats = "";
             lastBytesSent = 0;
+            lastQpSum = 0;
+            lastFramesEncoded = 0;
             lastStatsTimestamp = 0;
             sendTrack?.Dispose();
             sendTrack = null;
