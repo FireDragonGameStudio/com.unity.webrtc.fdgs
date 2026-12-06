@@ -127,6 +127,11 @@ public:
     virtual void EncodeFrame(std::vector<std::vector<uint8_t>> &vPacket, NV_ENC_PIC_PARAMS *pPicParams = nullptr);
 
     /**
+    *  @brief  Average QP of the last packet returned by EncodeFrame() (NV_ENC_LOCK_BITSTREAM::frameAvgQP).
+    */
+    uint32_t GetLastFrameAvgQP() const { return m_lastFrameAvgQP; }
+
+    /**
     *  @brief  This function to flush the encoder queue.
     *  The encoder might be queuing frames for B picture encoding or lookahead;
     *  the application must call EndEncode() to get all the queued encoded frames
@@ -430,6 +435,7 @@ protected:
     IVFUtils m_IVFUtils;
     bool m_bWriteIVFFileHeader = true;
     bool m_bUseIVFContainer = true;
+    uint32_t m_lastFrameAvgQP = 0;
 
 private:
     uint32_t m_nWidth;
