@@ -1,5 +1,6 @@
 using System;
 using UnityEditor;
+using UnityEditor.Build;
 
 namespace Unity.WebRTC.EditorTest
 {
@@ -13,7 +14,7 @@ namespace Unity.WebRTC.EditorTest
             {
                 var target = EditorUserBuildSettings.activeBuildTarget;
                 var group = BuildPipeline.GetBuildTargetGroup(target);
-                PlayerSettings.SetScriptingDefineSymbolsForGroup(group, "WEBRTC_TEST_PROJECT");
+                PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.FromBuildTargetGroup(group), "WEBRTC_TEST_PROJECT");
             }
         }
     }

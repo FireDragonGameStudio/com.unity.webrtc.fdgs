@@ -638,6 +638,9 @@ namespace Unity.WebRTC
         /// </summary>
         public RTCIceServer[] iceServers;
 
+        // Unity's serializer skips nullable fields (analyzer warning UAC1001); they are only used by this API, so the
+        // warning is suppressed instead of marking them [NonSerialized], which other serializers honor.
+#pragma warning disable UAC1001
         /// <summary>
         ///     Represents the current ICE transport policy.
         /// </summary>
@@ -652,6 +655,7 @@ namespace Unity.WebRTC
         ///     Specifies the size of the prefetched ICE candidate pool.
         /// </summary>
         public int? iceCandidatePoolSize;
+#pragma warning restore UAC1001
 
         internal RTCConfiguration(ref RTCConfigurationInternal v)
         {
@@ -1073,7 +1077,6 @@ namespace Unity.WebRTC
                     case GraphicsDeviceType.Vulkan:
                         return GraphicsFormat.B8G8R8A8_SRGB;
                     case GraphicsDeviceType.OpenGLCore:
-                    case GraphicsDeviceType.OpenGLES2:
                     case GraphicsDeviceType.OpenGLES3:
                         return GraphicsFormat.R8G8B8A8_SRGB;
                     case GraphicsDeviceType.Metal:
@@ -1089,7 +1092,6 @@ namespace Unity.WebRTC
                     case GraphicsDeviceType.Vulkan:
                         return GraphicsFormat.B8G8R8A8_UNorm;
                     case GraphicsDeviceType.OpenGLCore:
-                    case GraphicsDeviceType.OpenGLES2:
                     case GraphicsDeviceType.OpenGLES3:
                         return GraphicsFormat.R8G8B8A8_UNorm;
                     case GraphicsDeviceType.Metal:

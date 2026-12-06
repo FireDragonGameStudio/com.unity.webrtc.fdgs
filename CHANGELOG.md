@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- Compiler warnings in Unity 6 when importing the package: obsolete `GraphicsDeviceType.OpenGLES2` and `AndroidSdkVersions.AndroidApiLevel23` (the required Android API level stays 23), the serialization analyzer warning UAC1001 on the nullable fields of `RTCConfiguration`, and the obsolete `PlayerSettings.SetScriptingDefineSymbolsForGroup` in the editor tests.
+
 ## [3.3.0] - 2026-10-21
 
 ### Added
