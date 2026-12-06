@@ -1,58 +1,132 @@
 # DataChannel
 
-The **DataChannel** feature passes text strings and binary between peers. It has the same features as WebSocket and uses UDP protocol, giving it several high performance characteristics. 
+A data channel sends text and binary messages between peers, for example chat, game state or input. Messages go directly between the peers with low latency, and you can choose between reliable delivery (like TCP) and fast, unreliable delivery (like UDP).
 
 > [!NOTE]
-> The [package samples](sample.md) contains the **DataChannel** scene which demonstrates DataChannel features of the package.
+> The **DataChannel** [sample](sample.md) shows data channels, and the [getting started tutorial](tutorial.md) uses one.
 
-## Creating DataChannel
+## Create a channel
 
-Multiple data channels can be created for a single peer. To create a data channel, first call the [`RTCPeerConnection`](../api/Unity.WebRTC.RTCPeerConnection.html)'s  [`CreateDataChannel`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_CreateDataChannel_) method.
+One peer creates the channel with [`CreateDataChannel`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_CreateDataChannel_), before it creates the offer:
 
-```CSharp
-// Create the `RTCDataChannel` instance.
-var option = new RTCDataChannelInit();
-var channel = peerConnection.CreateDataChannel("test", option);
+```csharp
+var channel = peerConnection.CreateDataChannel("chat");
+channel.OnOpen = () => Debug.Log("Channel open");
+channel.OnClose = () => Debug.Log("Channel closed");
+channel.OnMessage = bytes => Debug.Log(System.Text.Encoding.UTF8.GetString(bytes));
 ```
 
-If another peer creates a data channel, an [`OnDataChannel`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_OnDataChannel) delegate will be executed as a call back.
+The other peer receives the channel in [`OnDataChannel`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_OnDataChannel):
 
-```CSharp
-// Register the OnDataChannel delegate.
-peerConnnection.OnDataChannel = channel => 
+```csharp
+peerConnection.OnDataChannel = channel =>
 {
-    // ...
-}
+    channel.OnMessage = bytes => Debug.Log(System.Text.Encoding.UTF8.GetString(bytes));
+};
 ```
 
-Once the data channel is able to communicate between peers, the [`RTCDataChannel.OnOpen`](../api/Unity.WebRTC.RTCDataChannel.html#Unity_WebRTC_RTCDataChannel_OnOpen) delegate will be executed. When the connection is closed, [`RTCDataChannel.OnClose`](../api/Unity.WebRTC.RTCDataChannel.html#Unity_WebRTC_RTCDataChannel_OnClose) will execute. 
+A peer connection can have many channels, each with its own label.
+
+## Reliable or fast
+
+By default, a channel is reliable and ordered: every message arrives, in the order it was sent. For data where only the latest value matters, such as positions, an unreliable channel has lower latency because lost messages are not sent again:
+
+```csharp
+var options = new RTCDataChannelInit
+{
+    ordered = false,     // messages may arrive in any order
+    maxRetransmits = 0,  // lost messages are not resent
+};
+var positions = peerConnection.CreateDataChannel("positions", options);
+```
 
 ## Send messages
 
-Text strings or binary can be used for messages.  Execute the [`RTCDataChannel.Send`](../api/Unity.WebRTC.RTCDataChannel.html#Unity_WebRTC_RTCDataChannel_Send_) method to do so.
+Send when the channel is open (`channel.ReadyState == RTCDataChannelState.Open`) and the other peer has set up its `OnMessage` (see the note above):
 
-```CSharp
-// Send a text string
-string text = "hello";
-channel.Send(text);
+```csharp
+// Text
+channel.Send("hello");
 
-// Send byte array.
-byte[] data = System.Text.Encoding.ASCII.GetBytes(text);
+// Binary
+byte[] data = System.Text.Encoding.UTF8.GetBytes("hello");
 channel.Send(data);
 
-// Send a NativeArray.
-NativeArray<float> array = new NativeArray<float>(10, Allocator.Temp);
-channel.Send(array);
+// A NativeArray, without copying it to a managed array first
+var values = new NativeArray<float>(16, Allocator.Temp);
+channel.Send(values);
+values.Dispose();
 ```
+
+(`NativeArray` needs `using Unity.Collections;`.)
 
 ## Receive messages
 
-The [`RTCDataChannel.OnMessage`](../api/Unity.WebRTC.RTCDataChannel.html#Unity_WebRTC_RTCDataChannel_OnMessage) delegate is used to receive messages.
+[`OnMessage`](../api/Unity.WebRTC.RTCDataChannel.html#Unity_WebRTC_RTCDataChannel_OnMessage) gets every message as a `byte[]`, for text and binary messages alike:
 
-```CSharp
-// Register OnMessage delegate.
-channel.OnMessage = bytes => 
+```csharp
+channel.OnMessage = bytes =>
 {
-    // ...
+    string text = System.Text.Encoding.UTF8.GetString(bytes);
+    Debug.Log($"Received: {text}");
+};
+```
+
+## A complete example
+
+This component sends the position of its GameObject over an unreliable channel and moves a second object to the positions it receives:
+
+```csharp
+using Unity.WebRTC;
+using UnityEngine;
+
+public class SyncPosition : MonoBehaviour
+{
+    [SerializeField] Transform remoteObject; // moved to the positions the other peer sends
+
+    RTCDataChannel channel;
+
+    // The calling peer creates the channel before the offer.
+    public void CreateChannel(RTCPeerConnection peerConnection)
+    {
+        channel = peerConnection.CreateDataChannel("positions",
+            new RTCDataChannelInit { ordered = false, maxRetransmits = 0 });
+        channel.OnMessage = OnMessage;
+    }
+
+    // The other peer receives it.
+    public void AcceptChannel(RTCPeerConnection peerConnection)
+    {
+        peerConnection.OnDataChannel = received =>
+        {
+            channel = received;
+            channel.OnMessage = OnMessage;
+        };
+    }
+
+    void Update()
+    {
+        if (channel == null || channel.ReadyState != RTCDataChannelState.Open)
+            return;
+        channel.Send(JsonUtility.ToJson(transform.position));
+    }
+
+    void OnMessage(byte[] bytes)
+    {
+        remoteObject.position = JsonUtility.FromJson<Vector3>(System.Text.Encoding.UTF8.GetString(bytes));
+    }
+
+    void OnDestroy() => channel?.Dispose();
 }
 ```
+
+`OnMessage` and the other channel callbacks run on Unity's main thread, so you can use Unity objects in them.
+
+## Close a channel
+
+```csharp
+channel.Close();   // closes the channel; the other peer gets OnClose
+channel.Dispose(); // closes it if needed and frees it
+```
+
+Closing the peer connection closes all its channels. Dispose every channel and peer connection you no longer need, for example in `OnDestroy`.

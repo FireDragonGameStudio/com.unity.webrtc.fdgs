@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- Documentation rewritten for this fork: current requirements and install steps, a getting-started tutorial, new pages "Signaling" and "Troubleshooting", tested code examples on every page, and new screenshots.
 - The "HighResolution" sample sets `Application.runInBackground`, so it keeps streaming without window focus. A player with Run In Background off pauses while unfocused, which stops its video tracks and can look like a hang. The "High resolutions" page now explains this.
 
 ## [3.3.0] - 2026-12-06

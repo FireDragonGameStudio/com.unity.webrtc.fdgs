@@ -33,7 +33,9 @@ if (hardwareAV1)
 }
 ```
 
-To try it, import the package samples and add the `HighResolutionLoopback` component (sample folder `HighResolution`) to a GameObject in an empty scene. It streams a 360° test scene between two local peer connections and shows the codec, encoder, resolution, frame rate and bitrate.
+To try it, import the package samples and add the `HighResolutionLoopback` component (sample folder `HighResolution`) to a GameObject in an empty scene. It streams a 360° test scene between two local peer connections and shows the codec, encoder, resolution, frame rate and bitrate. Press **Start** to begin.
+
+![The HighResolution sample streaming 7680x3840 with the NVIDIA AV1 encoder](images/sample_highresolution.png)
 
 Without a hardware AV1 encoder, VP9 or AV1 in software can encode these sizes, but rarely in real time.
 
