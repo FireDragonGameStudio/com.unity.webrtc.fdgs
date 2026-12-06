@@ -1,58 +1,55 @@
 # Samples
 
-The package contains the following samples. 
+The package comes with sample scenes for every feature. Each sample runs both peers in one scene, so you can try it without a server, and its script is a good starting point for your own code.
 
-| Scene | Details |
-| ----- | ------- |
-| PeerConnection | Checking the process of connecting to a peer |
-| DataChannel | Sending and receiving text |
-| Audio | Sending and receiving audio stream |
-| MediaStream | Sending and receiving video/audio |
-| MultiPeers | Instantiating multiple peers and streaming video/audio |
-| Stats | Checking the process of getting stats |
-| MungeSDP | Checking effects with mungring SDP parameters |
-| VideoReceive | Sending and receiving video stream |
-| MultiVideoReceive | Receiving multiple video streams with one peer |
-| MultiplePeerConnections | Receiving video stream with multiple peers |
-| ChangeCodecs | Controlling codecs of the video sender |
-| TricleIce | Checking the trickle ICE functionality |
-| RestartIce | Checking do an ICE restart |
-| PerfectNegotiation | Demonstrating [Perfect Negotiation Pattern](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Perfect_negotiation) |
-| Latency | Measuring a latency of video streaming |
-| ReplaceTrack | Change another video track without stopping video streaming |
+## Import the samples
 
-## Import samples in project
+1. Open **Window > Package Manager** and select **WebRTC (FDGS)**.
+2. Open the **Samples** tab and press **Import** next to **Example**.
 
-To get these samples, Push the `Import into Project` button on the Package Manager.
+![Import the samples in the Package Manager](images/download_package_sample.png)
 
-![Download package sample](images/download_package_sample.png)
+The samples are copied to `Assets/Samples/WebRTC (FDGS)/<version>/Example`.
 
-Open the `Menu` scene in the imported samples and enter Play mode. The menu loads the other sample scenes directly, so they do not need to be in the build profile's scene list while you run them in the Editor.
+The samples work with the Input Manager and the Input System package, and with the built-in render pipeline, URP and HDRP. After the import, the Editor adapts the sample scenes to your project. If you change the input handling or the render pipeline later, select **Tools > WebRTC Samples > Set Up Sample Scenes for This Project**.
 
-The samples work with both the Input Manager and the Input System package, and with the built-in render pipeline, URP and HDRP. After you import them, the Editor adapts the sample scenes to your project and saves them: it replaces the UI's `StandaloneInputModule` with `InputSystemUIInputModule` when the Input System is the only active input handling, and the built-in default material with the default material of the active render pipeline. If you change these project settings later, or a sample scene had unsaved changes, select **Tools > WebRTC Samples > Set Up Sample Scenes for This Project**.
+## Run the samples
 
-### Build a player with the samples
+Open `Menu/Menu.unity` and enter Play mode. The menu lists all samples; click one to open it, and use the back button to return.
 
-A player can only load scenes from the build profile's scene list. Select **Tools > WebRTC Samples > Add Sample Scenes to Build Profile** to add all sample scenes, with the `Menu` scene first, then build as usual.
+![The sample menu](images/sample_menu_scene.png)
 
-## Sample menu
+In most samples, press the buttons from left to right or top to bottom: **Start** prepares the peers, **Call** connects them, **Hang Up** disconnects them. In the **PeerConnection** sample, the left image is the local camera and the right image the video received over WebRTC:
 
-`Menu` scene is helpful for checking multiple sample scenes. You can find the scene `Example/Menu/Menu.scene`.
+![The PeerConnection sample after Start and Call](images/sample_peerconnection.png)
 
-![Sample menu](images/sample_menu.png)
+## The samples
 
-Open `Menu` scene and press `Play` button, as you can see the menu for sample scenes.
+| Sample | What it shows |
+| ------ | ------------- |
+| **PeerConnection** | The basics: connect two peers and stream a camera. |
+| **DataChannel** | Send text messages between peers. |
+| **Audio** | Send audio from an `AudioSource` or the microphone, with mono, stereo and multichannel test sounds. |
+| **MediaStream** | Send video and audio together. |
+| **VideoReceive** | Send the video of a webcam or a camera and receive it. |
+| **MultiVideoReceive** | Receive several video tracks over one connection. |
+| **MultiAudioReceive** | Receive several audio tracks over one connection. |
+| **MultiplePeerConnections** | Run several peer connections at the same time. |
+| **ReplaceTrack** | Switch to another video track without a new negotiation. |
+| **ChangeCodecs** | List the available video codecs and choose which one to use. |
+| **Bandwidth** | Change bitrate, frame rate and resolution while streaming. |
+| **Simulcast** | Send one video in several qualities at the same time. |
+| **Stats** | Read the statistics of a connection in code. |
+| **TrickleIce** | Gather ICE candidates and see which network addresses are found. |
+| **PerfectNegotiation** | Let both peers start negotiation without conflicts ([perfect negotiation](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Perfect_negotiation)). |
+| **MungeSDP** | Change the offer text (SDP) before it is used. |
+| **Metadata** | Add your own data to every video frame with an encoded transform. |
+| **Encryption** | Encrypt the video frames with your own key (end-to-end encryption). |
+| **E2ELatency** | Measure the time from rendering a frame to showing it on the receiver. |
+| **HighResolution** | Stream a 360° scene up to 8K and show codec, encoder, frame rate and bitrate. It is a component, not a scene: add `HighResolutionLoopback` to a GameObject in an empty scene. See [High resolutions](highresolution.md). |
 
-![Sample menu](images/sample_menu_scene.png)
+## Run the samples in a player
 
-## Install samples into mobile devices 
+A player can only load scenes from the build profile's scene list. Select **Tools > WebRTC Samples > Add Sample Scenes to Build Profile** to add all sample scenes, with `Menu` first, then build as usual.
 
-It's easy to try all samples on mobile devices if only you put sample scenes into `Scenes in Build` in Build Settings Window. `Menu` scene should be loaded as a first one so you need to rearrange scenes.
-
-![Build Settings](images/sample_buildsettings.png)
-
-> [!NOTE]
-> If building app for iOS, you need to add description for `CameraUsageDescription` and `MicrophoneUsageDescription` on PlayerSettings.
-> `VideoReceive` sample use Camera and Microphone. (If not add description, build is failed.)
-
-![Camera&Microphone Usage Description in PlayerSettings](images/playersetting_camera_microphone_usagedescription_for_ios.png)
+For iOS and Android, see the platform settings in [Requirements](requirements.md). The **VideoReceive** and **Audio** samples use the camera and microphone, so an iOS build needs the camera and microphone usage descriptions.

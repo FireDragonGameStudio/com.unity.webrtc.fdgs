@@ -1,77 +1,105 @@
-# Get statistics
+# Statistics
 
-Audio, video and data packets sent over PeerConnection can be lost or delayed along the way, depending on network conditions. By using the statistics API, you can monitor the performance of your network and media pipeline and get clues as to the cause of the problem.
+WebRTC measures everything it sends and receives: bitrate, frame rate, resolution, codec, lost packets, round-trip time and more. Use the statistics to show connection quality to your users or to find out why a stream looks bad.
 
-## Get [`RTCPeerConnection`](../api/Unity.WebRTC.RTCPeerConnection.html) statistics
+> [!NOTE]
+> To just look at the numbers while you develop, open **Window > Analysis > WebRTC Stats** in the Editor. See [WebRTC statistics tool](webrtcstats.md). The **Stats** [sample](sample.md) shows the API below.
 
-Statistics can be obtained for each PeerConnection.
-Call the [`GetStats`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_GetStats) method of the [`RTCPeerConnection`](../api/Unity.WebRTC.RTCPeerConnection.html).
+## Get a report
 
-```CSharp
-// Get Statistics
-var statsOperation = peerConnection.GetStats();
-yield return statsOperation;
-var statsReport = statisOperation.Value;
-```
+Call [`GetStats`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_GetStats) on a peer connection, or on one `RTCRtpSender` or `RTCRtpReceiver` for the statistics of a single track. It is asynchronous: `yield return` it in a coroutine.
 
-You can get the statistics at the time of calling the [`GetStats`](../api/Unity.WebRTC.RTCPeerConnection.html#Unity_WebRTC_RTCPeerConnection_GetStats) method.
-The statistics contained in the result are stored in the [`RTCStatsReport`](../api/Unity.WebRTC.RTCStatsReport.html). The content of the statistics depends on the media or data that is being communicated on the target PeerConnection.
-The [`RTCStatsReport.Stats`](../api/Unity.WebRTC.RTCStatsReport.html#Unity_WebRTC_RTCStatsReport_Stats) gives access to a dictionary with [`RTCStats`](../api/Unity.WebRTC.RTCStats.html) as a value, using the [`RTCStatsType`](../api/Unity.WebRTC.RTCStatsType.html) and `Id` pairs as keys.
+```csharp
+var operation = peerConnection.GetStats();
+yield return operation;
+if (operation.IsError)
+    yield break;
 
-## [`RTCStatsType`](../api/Unity.WebRTC.RTCStatsType.html) and [`RTCStats`](../api/Unity.WebRTC.RTCStats.html)
-
-The types of statistics available are defined by the [`RTCStatsType`](../api/Unity.WebRTC.RTCStatsType.html).
-
-```CSharp
-public enum RTCStatsType
+using (RTCStatsReport report = operation.Value)
 {
-    [StringValue("codec")]
-    Codec = 0,
-    [StringValue("inbound-rtp")]
-    InboundRtp = 1,
-    [StringValue("outbound-rtp")]
-    OutboundRtp = 2,
-    [StringValue("remote-inbound-rtp")]
-    RemoteInboundRtp = 3,
-    [StringValue("remote-outbound-rtp")]
-    RemoteOutboundRtp = 4,
-    [StringValue("media-source")]
-    MediaSource = 5,
-    [StringValue("csrc")]
-    Csrc = 6,
-    [StringValue("peer-connection")]
-    PeerConnection = 7,
-    [StringValue("data-channel")]
-    DataChannel = 8,
-    [StringValue("stream")]
-    Stream = 9,
-    [StringValue("track")]
-    Track = 10,
-    [StringValue("transceiver")]
-    Transceiver = 11,
-    [StringValue("sender")]
-    Sender = 12,
-    [StringValue("receiver")]
-    Receiver = 13,
-    [StringValue("transport")]
-    Transport = 14,
-    [StringValue("sctp-transport")]
-    SctpTransport = 15,
-    [StringValue("candidate-pair")]
-    CandidatePair = 16,
-    [StringValue("local-candidate")]
-    LocalCandidate = 17,
-    [StringValue("remote-candidate")]
-    RemoteCandidate = 18,
-    [StringValue("certificate")]
-    Certificate = 19,
-    [StringValue("ice-server")]
-    IceServer = 20,
+    foreach (RTCStats stats in report.Stats.Values)
+        Debug.Log($"{stats.Type} {stats.Id}");
 }
 ```
 
-This class extends the [`RTCStats`](../api/Unity.WebRTC.RTCStats.html) for each type of statistics. For example, in the case of [`RTCStatsType.Codec`](../api/Unity.WebRTC.RTCStatsType.html#fields), it defines the class [`RTCCodecStats`](../api/Unity.WebRTC.RTCCodecStats.html).
-Each class exposes the statistics of each type as a member variable. Check each inherited class to see what statistics are available. To access the member variables, cast the [`RTCStats`](../api/Unity.WebRTC.RTCStats.html) obtained via [`RTCStatsReport.Stats`](../api/Unity.WebRTC.RTCStatsReport.html#Unity_WebRTC_RTCStatsReport_Stats) for each type.
+Dispose the report when you are done with it (the `using` block above does that).
 
-## Statistics tool
-A tool is provided to display the current statistics for testing on the editor. See [here](webrtcstats.md) for more information.
+## Read the values
+
+Each entry in [`RTCStatsReport.Stats`](../api/Unity.WebRTC.RTCStatsReport.html#Unity_WebRTC_RTCStatsReport_Stats) is an [`RTCStats`](../api/Unity.WebRTC.RTCStats.html). Its `Type` tells you what it describes; cast it to the matching class to read the values:
+
+| `RTCStatsType` | Class | What it tells you |
+| -------------- | ----- | ----------------- |
+| `OutboundRtp` | `RTCOutboundRTPStreamStats` | A track you send: `kind`, `bytesSent`, `framesPerSecond`, `frameWidth`, `frameHeight`, `encoderImplementation`, `qpSum`, `framesEncoded` |
+| `InboundRtp` | `RTCInboundRTPStreamStats` | A track you receive: `kind`, `bytesReceived`, `framesPerSecond`, `frameWidth`, `frameHeight`, `framesDropped`, `packetsLost`, `jitter`, `decoderImplementation` |
+| `Codec` | `RTCCodecStats` | A codec in use: `mimeType`, for example `video/AV1` |
+| `CandidatePair` | `RTCIceCandidatePairStats` | The network path: `currentRoundTripTime` (seconds), `bytesSent`, `bytesReceived` |
+| `RemoteInboundRtp`, `RemoteOutboundRtp` | `RTCRemoteInboundRtpStreamStats`, `RTCRemoteOutboundRtpStreamStats` | What the other peer reports about your streams |
+| `MediaSource` | `RTCAudioSourceStats`, `RTCVideoSourceStats` | The audio or video you send, before encoding |
+| `MediaPlayOut` | `RTCAudioPlayoutStats` | Played received audio |
+| `DataChannel` | `RTCDataChannelStats` | A data channel: `label`, `messagesSent`, `messagesReceived`, `bytesSent`, `bytesReceived` |
+| `Transport`, `LocalCandidate`, `RemoteCandidate`, `Certificate`, `PeerConnection` | `RTCTransportStats`, `RTCIceCandidateStats`, `RTCCertificateStats`, `RTCPeerConnectionStats` | Connection details |
+
+Every entry also has `Timestamp` (microseconds since 1970) and `Dict`, a dictionary with all its values by name.
+
+## Example: show the video bitrate
+
+Counters such as `bytesSent` count up from the start of the stream. To get a rate, compare two reports. This component asks for the statistics of a video sender once a second and logs codec, resolution, frame rate and bitrate:
+
+```csharp
+using System.Collections;
+using Unity.WebRTC;
+using UnityEngine;
+
+public class VideoSendStats : MonoBehaviour
+{
+    RTCRtpSender sender;
+    ulong lastBytes;
+    long lastTimestamp;
+
+    // Call with the sender that AddTrack returned for a video track.
+    public void Watch(RTCRtpSender videoSender)
+    {
+        sender = videoSender;
+        StartCoroutine(Poll());
+    }
+
+    IEnumerator Poll()
+    {
+        while (sender != null)
+        {
+            yield return new WaitForSeconds(1f);
+
+            var operation = sender.GetStats();
+            yield return operation;
+            if (operation.IsError)
+                continue;
+
+            using (var report = operation.Value)
+            {
+                foreach (var stats in report.Stats.Values)
+                {
+                    if (!(stats is RTCOutboundRTPStreamStats outbound) || outbound.kind != "video")
+                        continue;
+
+                    // Bytes since the last report, divided by the time between them.
+                    double seconds = (outbound.Timestamp - lastTimestamp) / 1_000_000.0;
+                    double mbps = lastTimestamp == 0 ? 0 : (outbound.bytesSent - lastBytes) * 8 / seconds / 1_000_000;
+                    lastBytes = outbound.bytesSent;
+                    lastTimestamp = outbound.Timestamp;
+
+                    string codec = report.TryGetValue(outbound.codecId, out var entry) && entry is RTCCodecStats codecStats
+                        ? codecStats.mimeType
+                        : "unknown";
+                    Debug.Log($"{codec} {outbound.frameWidth}x{outbound.frameHeight} " +
+                              $"{outbound.framesPerSecond:F0} fps {mbps:F1} Mbps ({outbound.encoderImplementation})");
+                }
+            }
+        }
+    }
+}
+```
+
+The Console then shows lines such as `video/H264 1280x720 60 fps 4.2 Mbps (NvCodec)`. `encoderImplementation` tells you whether a hardware encoder (`NvCodec`, `VideoToolbox`, `MediaCodec`) or a software encoder (`libvpx`, `libaom`, `OpenH264`) is used.
+
+For received video, do the same with `receiver.GetStats()`, `RTCInboundRTPStreamStats` and `bytesReceived`.

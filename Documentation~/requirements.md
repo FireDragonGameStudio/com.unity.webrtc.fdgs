@@ -1,46 +1,45 @@
 # Requirements
 
-This page lists the Unity version and platform that the package supports.
+## Unity version
 
-## Unity Version
+- **Unity 6 (6000.0) or newer.** Every change is tested with Unity 6000.3; Unity 6000.0 is tested weekly and for every release.
 
-It is recommended to use the latest Long-Term Support (LTS) version of Unity, see [the post](https://blog.unity.com/technology/new-plans-for-unity-releases-introducing-the-tech-and-long-term-support-lts-streams) in Unity blog for LTS versions.
+## Platforms
 
-This version of the package is compatible with the following versions of the Unity Editor:
+| Platform | Architectures | Graphics APIs for video | Hardware video codec |
+| -------- | ------------- | ----------------------- | -------------------- |
+| Windows 10/11 | x64 | Direct3D 11, Direct3D 12, Vulkan | NVIDIA (NVENC/NVDEC) |
+| Linux (Ubuntu 22.04 or newer) | x64 | OpenGL Core, Vulkan | NVIDIA (NVENC/NVDEC) |
+| macOS 11 or newer | Apple Silicon and Intel | Metal | VideoToolbox |
+| iOS 13 or newer | arm64 (devices) | Metal | VideoToolbox |
+| Android 6.0 (API 23) or newer | arm64-v8a, x86_64 | Vulkan, OpenGL ES 3 | MediaCodec |
 
-- **Unity 6000.3**
+Video tracks need a graphics device: they do not work with OpenGL on Windows or macOS, or when Unity runs with `-nographics`. Audio and data channels work everywhere.
 
-## Support Platform
+Not supported: WebGL, Windows UWP, Android ARMv7 (32 bit), the iOS Simulator.
 
-- **Windows 10** (x64 only)
-- **Linux** (Ubuntu 22.04, 24.04)
-- **macOS** (**Apple Slicon**)
-- **iOS**
-- **Android** (**ARM64** only. **ARMv7** is not supported)
+## Video codecs
 
-## Additional Notes
+Every platform supports **VP8**, **VP9** and **AV1** in software. **H.264** needs a hardware encoder and decoder:
 
-Please note that there are unsupported platforms below.
+| Codec | Windows, Linux | macOS, iOS | Android |
+| ----- | -------------- | ---------- | ------- |
+| H.264 | NVIDIA GPU | Yes | Most devices |
+| AV1 (hardware) | NVIDIA GeForce RTX 40 series (Ada Lovelace) or newer | No | No |
+| VP8, VP9, AV1 (software) | Yes | Yes | Yes |
 
-- **Windows UWP** platform is not supported.
-- Building for **iOS Simulator** is not supported.
-- **WebGL** platform is not supported.
+The NVIDIA encoder and decoder need an NVIDIA driver **522.25** or newer on Windows and **520.56.06** or newer on Linux. NVIDIA lists which GPU supports which codec in the [Video Encode and Decode GPU Support Matrix](https://developer.nvidia.com/video-encode-decode-gpu-support-matrix).
 
-### Build on Android
+## Android build settings
 
-To build the apk file for **Android platform**, you need to configure player settings below.
+In **Project Settings > Player > Android**:
 
-- Choose **IL2CPP** for **Scripting backend** in Player Settings Window.
-- Set enadle **ARM64** and Set disable **ARMv7** for **Target Architectures** setting in Player Settings Window.
-- Choose **Require** for **Internet Access** in Player Setting Window.
+- **Scripting Backend**: IL2CPP.
+- **Target Architectures**: ARM64 (and x86_64 for emulators and Chromebooks). ARMv7 is not supported.
+- **Internet Access**: Require.
 
-> [!NOTE]
-> Set disable **Optimized Frame Pacing** in Player Settings Window. ( Known issues https://github.com/Unity-Technologies/com.unity.webrtc/issues/437)
+## iOS build settings
 
-### Build on iOS
+If your app uses the camera or the microphone, enter a **Camera Usage Description** and a **Microphone Usage Description** in **Project Settings > Player > iOS**, or the build fails.
 
-You must disable the bitcode option in Xcode project exported from Unity.
-
-- On the Xcode **Build Settings** tab, in the **Build Options** group, set Enable Bitcode to **No**.
-
-Or refer to the Unity Support's answer. https://support.unity.com/hc/en-us/articles/207942813-How-can-I-disable-Bitcode-support-
+![Camera and microphone usage description in the iOS Player Settings](images/playersetting_camera_microphone_usagedescription_for_ios.png)

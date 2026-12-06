@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation rewritten for this fork: current requirements and install steps, a getting-started tutorial, new pages "Signaling" and "Troubleshooting", tested code examples on every page, and new screenshots.
+
 ## [3.3.0] - 2026-12-06
 
 ### Added
